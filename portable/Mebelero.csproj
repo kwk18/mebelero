@@ -7,5 +7,6 @@
     <Compile Include="../Shop.cs" />
     <Compile Include="../RevisionPdf.cs" />
     <PackageReference Include="PDFsharp" Version="6.2.4" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
   </ItemGroup>
 </Project>
