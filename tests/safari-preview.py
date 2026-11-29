@@ -14,7 +14,8 @@ with webdriver.Safari() as browser:
     wait = WebDriverWait(browser, 30)
 
     def capture(name, route, selector):
-        browser.get("http://localhost:8080/#/" + route)
+        if route is not None:
+            browser.get("http://localhost:8080/#/" + route)
         wait.until(lambda driver: driver.find_elements(By.CSS_SELECTOR, selector))
         browser.execute_async_script("""
             const done = arguments[arguments.length - 1];
@@ -31,4 +32,4 @@ with webdriver.Safari() as browser:
     capture("03-wardrobe", "product/nemi-2-4", "main select")
     browser.get("http://localhost:8080/#/account")
     wait.until(lambda driver: driver.find_element(By.CSS_SELECTOR, '[data-demo="manager"]')).click()
-    capture("04-manager-orders", "account", ".kanban .board-card")
+    capture("04-manager-orders", None, ".kanban .board-card")
