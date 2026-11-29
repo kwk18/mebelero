@@ -21,3 +21,21 @@ jobs:
       - run: dotnet build portable/Mebelero.csproj -c Release
       - shell: pwsh
         run: ./tests/role-flows.ps1
+      - name: Capture Safari previews
+        if: matrix.runner == 'macos-15'
+        run: |
+          sudo safaridriver --enable
+          python3 -m venv "$RUNNER_TEMP/safari-env"
+          "$RUNNER_TEMP/safari-env/bin/pip" install -q "selenium>=4.25,<5"
+          export MEBELERO_DATA="$RUNNER_TEMP/preview-data"
+          ./start-mac.sh > "$RUNNER_TEMP/preview-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --fail --silent --retry 30 --retry-connrefused --retry-delay 1 http://localhost:8080/api/settings
+          "$RUNNER_TEMP/safari-env/bin/python" tests/safari-preview.py "$RUNNER_TEMP/safari-previews"
+      - uses: actions/upload-artifact@v4
+        if: matrix.runner == 'macos-15'
+        with:
+          name: safari-macos-preview
+          path: ${{ runner.temp }}/safari-previews/*.png
+          if-no-files-found: error
