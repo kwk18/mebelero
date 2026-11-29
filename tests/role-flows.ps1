@@ -45,9 +45,13 @@ try {
     try {
         $env:MEBELERO_DATA = $fixture
         $env:MEBELERO_DEMO = '1'
-        $server = Start-Process powershell.exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"{0}"' -f (Join-Path $root start.ps1)),'-Port',$port) -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+        if ($IsMacOS) {
+            $server = Start-Process /bin/sh -ArgumentList @(('"{0}"' -f (Join-Path $root start-mac.sh)),$port) -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+        } else {
+            $server = Start-Process powershell.exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"{0}"' -f (Join-Path $root start.ps1)),'-Port',$port) -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+        }
     } finally { $env:MEBELERO_DATA=$oldData; $env:MEBELERO_DEMO=$oldDemo }
-    $deadline = (Get-Date).AddSeconds(60)
+    $deadline = (Get-Date).AddMinutes(3)
     while (!(Select-String -LiteralPath $stdout -Pattern "Local: http://localhost:$port/" -Quiet)) {
         if ($server.HasExited -or (Get-Date) -gt $deadline) { throw "Server startup failed: $(Get-Content -LiteralPath $stderr -Raw)" }
         Start-Sleep -Milliseconds 200
@@ -90,6 +94,10 @@ try {
     Check (!((CallApi tech $query)|Where-Object id -eq $leadId)) 'Contact outside assignment exposed'
     Check (!!((CallApi admin 'orders?view=board')|Where-Object id -eq $leadId)) 'Recently closed contact missing'
     ExpectStatus 400 { CallApi admin 'orders?view=search&from=2026-01-02&to=2026-01-01' }
+    if ($IsMacOS) {
+        & /usr/bin/sqlite3 (Join-Path $fixture 'shop.sqlite') "UPDATE events SET created=datetime('now','-2 months') WHERE order_id=$leadId AND status='complete'"
+        Check ($LASTEXITCODE -eq 0) 'Could not age the test fixture'
+    } else {
     $job=Start-Job -ArgumentList $root,$fixture,$leadId -ScriptBlock {
         param($src,$dir,[int]$oid)
         Add-Type -Path @((Join-Path $src 'Shop.cs'),(Join-Path $src 'RevisionPdf.cs')) -ReferencedAssemblies 'System.Web.Extensions.dll','System.Drawing.dll'
@@ -98,6 +106,7 @@ try {
         $null=$db.Query("UPDATE events SET created=datetime('now','-2 months') WHERE order_id=$oid AND status='complete'")
     }
     try { $null=Wait-Job $job; Receive-Job $job -ErrorAction Stop } finally { Remove-Job $job -Force }
+    }
     Check (!((CallApi admin 'orders?view=board')|Where-Object id -eq $leadId)) 'Old closed order visible on board'
     Check (!!((CallApi manager $query)|Where-Object id -eq $leadId)) 'Archived contact missing from search'
     Write-Output 'PASS role-specific guides, order filters and closed-order retention'
@@ -164,6 +173,12 @@ try {
     foreach ($revision in $detail.revisions) {
         $pdf=Invoke-WebRequest -UseBasicParsing -Uri "$base/orders/$id/pdf/$($revision.id)" -WebSession $sessions.client
         Check ([Text.Encoding]::ASCII.GetString($pdf.Content,0,5) -eq '%PDF-') 'Invalid PDF'
+        if ($IsMacOS) {
+            $pdfPath=Join-Path $fixture 'revision.pdf'
+            [IO.File]::WriteAllBytes($pdfPath,$pdf.Content)
+            $pdfText=& swift -e 'import PDFKit; print(PDFDocument(url:URL(fileURLWithPath:CommandLine.arguments[1]))?.string ?? "")' $pdfPath
+            Check ($LASTEXITCODE -eq 0 -and ($pdfText -join ' ') -match 'Коммерческое предложение|Спецификация') 'Cyrillic missing in PDF'
+        }
     }
     Write-Output 'PASS custom order, revision loop, access, stale edits, production and PDFs'
 
@@ -217,7 +232,7 @@ try {
     Write-Output 'PASS client profile changes, new login email and personal history'
 } finally {
     if ($server -and !$server.HasExited) { $server.Kill(); $server.WaitForExit() }
-    $tempRoot=[IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
+    $tempRoot=[IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar)
     $target=[IO.Path]::GetFullPath($fixture)
     if ([IO.Path]::GetDirectoryName($target) -eq $tempRoot -and [IO.Path]::GetFileName($target) -match '^mebelero-test-[a-f0-9]{32}$') {
         Remove-Item -LiteralPath $target -Recurse -Force

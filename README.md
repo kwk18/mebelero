@@ -2,6 +2,18 @@
 
 Mebelero is a Russian-language furniture storefront and order workspace. Customers configure furniture and follow their orders. Managers prepare quotes and reserve stock, technologists maintain specifications and release orders to production, and administrators manage assignments, catalog publication and audit history.
 
+## Run locally on macOS
+
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) for your processor (Arm64 for Apple Silicon, x64 for Intel). In Terminal, from this checkout, run
+
+```sh
+./start-mac.sh
+```
+
+The first build restores the PDFsharp package. Open [the local storefront](http://localhost:8080/). The same catalog, accounts, database schema and automatic demo seed are used on both platforms. The macOS server uses the system SQLite library and embeds a system font in generated PDFs. Stop with Ctrl+C. To choose a different port, run `./start-mac.sh 8081`. To isolate demo data, set `MEBELERO_DATA` before launch.
+
+With PowerShell 7 and the Xcode command-line tools installed, run `pwsh -File tests/role-flows.ps1` for the isolated integration suite, including a check of Cyrillic text in the generated PDFs.
+
 ## Run locally on Windows
 
 Use Windows PowerShell 5.1 on a Windows installation with .NET Framework and `winsqlite3.dll`. From the repository root, run

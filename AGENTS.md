@@ -7,6 +7,8 @@
 
 Start with README.md for the runtime and test commands. Keep the storefront and staff-facing copy in Russian. Use Shop.cs as the source of truth for authorization, order scope and status transitions. Keep the existing API response shapes compatible with public/app.js. Preserve published document versions, stock accounting and the optimistic order version check when changing workflows.
 
+The macOS launcher builds portable/Mebelero.csproj against .NET 10. Keep platform code in portable/ and retain compatibility with the Windows PowerShell launcher. Run the role-flow suite on both paths after changing serialization, database access, passwords or PDF output.
+
 ## Working with large databases
 
 - Use a separate MEBELERO_DATA directory for fixtures and benchmarks. Keep database files, uploaded customer documents, session data and local secrets out of Git.

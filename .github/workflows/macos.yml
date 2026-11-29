@@ -1,0 +1,23 @@
+name: macOS role flows
+on:
+  push:
+    branches: [macos-local]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build portable/Mebelero.csproj -c Release
+      - shell: pwsh
+        run: ./tests/role-flows.ps1

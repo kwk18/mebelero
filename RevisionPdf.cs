@@ -2,8 +2,10 @@ using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
+#if !NET
 using System.Drawing;
 using System.Drawing.Imaging;
+#endif
 using System.Globalization;
 
 namespace Mebelero {
@@ -31,6 +33,9 @@ internal static class RevisionPdf {
             lines.Add(row);
         }
         if(quote)lines.Add("Итого: "+amount+" ₽");
+#if NET
+        return PortablePdf.Render(lines);
+#else
         var images=new List<byte[]>();
         using(var page=new Bitmap(1000,1414))
         using(var g=Graphics.FromImage(page))
@@ -67,6 +72,7 @@ internal static class RevisionPdf {
             for(int i=1;i<offsets.Count;i++)write(offsets[i].ToString("D10",CultureInfo.InvariantCulture)+" 00000 n \n");
             write("trailer\n<< /Size "+offsets.Count+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF");return output.ToArray();
         }
+#endif
     }
 }
 }

@@ -6,7 +6,9 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
+#if !NET
 using System.Web.Script.Serialization;
+#endif
 
 namespace Mebelero {
 using Row = Dictionary<string, object>;
@@ -62,7 +64,11 @@ public class Shop {
     readonly Database db;
     readonly string root;
     readonly object gate = new object();
+#if NET
+    readonly ShopJson json = new ShopJson();
+#else
     readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 12000000 };
+#endif
     static string Q(object value) { return "'" + Convert.ToString(value).Replace("\0", "").Replace("'", "''") + "'"; }
     static string S(Row row, string key) { object value; return row != null && row.TryGetValue(key, out value) ? Convert.ToString(value) : ""; }
     static int N(Row row, string key, int min, int max) {
@@ -78,7 +84,11 @@ public class Shop {
     static void Check(bool condition, int status, string message) { if (!condition) throw new RequestError(status,message); }
     static string Token() { var bytes = new byte[32]; using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(bytes); return BitConverter.ToString(bytes).Replace("-","").ToLowerInvariant(); }
     static string Hash(string password, string salt) {
+#if NET
+        return Convert.ToBase64String(Rfc2898DeriveBytes.Pbkdf2(password, Encoding.UTF8.GetBytes(salt), 120000, HashAlgorithmName.SHA1, 32));
+#else
         using (var derive = new Rfc2898DeriveBytes(password, Encoding.UTF8.GetBytes(salt), 120000)) return Convert.ToBase64String(derive.GetBytes(32));
+#endif
     }
 
     Shop(string folder) {
@@ -303,7 +313,13 @@ INSERT INTO migrations VALUES('veresk_catalog_v1');");
     }
     Row Body(HttpListenerRequest request) {
         Check(request.ContentLength64 >= 0 && request.ContentLength64 <= 11000000,413,"Файл или запрос слишком большой");
-        try { using(var reader=new StreamReader(request.InputStream,Encoding.UTF8)) return json.Deserialize<Row>(reader.ReadToEnd()) ?? new Row(); }
+        try { using(var reader=new StreamReader(request.InputStream,Encoding.UTF8))
+#if NET
+            return json.ReadRow(reader.ReadToEnd());
+#else
+            return json.Deserialize<Row>(reader.ReadToEnd()) ?? new Row();
+#endif
+        }
         catch(ArgumentException) { throw new RequestError(400,"Некорректный запрос"); }
     }
     Row Current(HttpListenerRequest request) {

@@ -6,3 +6,6 @@ data/
 .env.*
 !.env.example
 *.log
+bin/
+obj/
+.DS_Store
